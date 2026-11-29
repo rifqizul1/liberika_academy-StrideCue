@@ -15,6 +15,7 @@ dilompati. Kalau bingung dengan suatu istilah, lihat [Kamus Istilah](#-kamus-ist
 4. [Langkah 1 — Instal Git](#langkah-1--instal-git)
 5. [Langkah 2 — Instal VS Code dan PlatformIO](#langkah-2--instal-vs-code-dan-platformio)
 6. [Langkah 3 — Ambil (clone) project ini](#langkah-3--ambil-clone-project-ini)
+   - [Langkah 3b — (Opsional) Instal requirements.txt](#langkah-3b--opsional-instal-requirementstxt)
 7. [Langkah 4 — Pastikan ESP32 terbaca komputer](#langkah-4--pastikan-esp32-terbaca-komputer)
 8. [Langkah 5 — Rangkai alatnya](#langkah-5--rangkai-alatnya)
 9. [Langkah 6 — Upload program ke kedua ESP32](#langkah-6--upload-program-ke-kedua-esp32)
@@ -155,6 +156,62 @@ Git adalah program untuk mengambil dan menyimpan project dari GitHub.
 ✅ **Cek berhasil:** di panel kiri VS Code terlihat folder `src`, `docs`, `tools`, dan file
 `platformio.ini`. PlatformIO akan otomatis mengunduh bahan yang dibutuhkan —
 **tunggu sampai selesai** (pertama kali bisa beberapa menit).
+
+---
+
+## Langkah 3b — (Opsional) Instal `requirements.txt`
+
+File `requirements.txt` berisi daftar program Python yang dibutuhkan project ini
+(isinya: **PlatformIO**).
+
+> ✅ **Kalau kamu memakai PlatformIO di VS Code (Langkah 2), langkah ini BOLEH DILEWATI.**
+> Ekstensi PlatformIO sudah membawa semua yang dibutuhkan. Langsung ke
+> [Langkah 4](#langkah-4--pastikan-esp32-terbaca-komputer).
+
+Langkah ini hanya perlu jika kamu ingin memakai perintah `pio` dari terminal biasa
+**tanpa** ekstensi VS Code.
+
+**1. Instal Python (sekali saja)**
+- **Windows:** unduh dari https://www.python.org/downloads/ lalu jalankan installernya.
+  ⚠️ **Wajib centang kotak "Add python.exe to PATH"** di layar pertama, lalu klik **Install Now**.
+- **Linux (Ubuntu):** `sudo apt install python3 python3-venv python3-pip`
+
+**2. Buka terminal di folder project**
+Di VS Code, klik menu **Terminal → New Terminal**. Terminal akan otomatis terbuka di folder project.
+
+**3. Ketik perintah berikut satu per satu** (tekan Enter setelah setiap baris):
+
+Windows:
+```powershell
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Linux:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Penjelasan singkat:
+- Baris 1 membuat "kotak" khusus bernama `.venv` agar program Python project ini tidak
+  tercampur dengan program lain di komputermu.
+- Baris 2 "membuka" kotak tersebut. Jika berhasil, muncul tulisan `(.venv)` di awal baris terminal.
+- Baris 3 menginstal semua yang tertulis di `requirements.txt`.
+
+✅ **Cek berhasil:** ketik `pio --version` lalu Enter. Kalau muncul `PlatformIO Core, version ...`,
+berarti berhasil.
+
+> 💡 Setiap kali membuka terminal baru, jalankan lagi **baris 2** (aktifkan `.venv`)
+> sebelum memakai perintah `pio`.
+
+| Masalah | Coba ini |
+|---|---|
+| `py` / `python` tidak dikenali | Instal ulang Python dan **centang "Add python.exe to PATH"**, lalu tutup dan buka lagi VS Code |
+| `running scripts is disabled on this system` | Ketik `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, tekan Enter, ketik `Y`, lalu ulangi baris 2 |
+| `pio` tidak dikenali | Pastikan ada tulisan `(.venv)` di terminal; kalau tidak ada, jalankan lagi baris 2 |
 
 ---
 
@@ -319,6 +376,10 @@ Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke p
 | **Serial Monitor** | Jendela untuk melihat pesan dari ESP32 dan mengirim perintah |
 | **Port COM** | "Alamat" colokan USB tempat ESP32 terhubung di Windows |
 | **Driver** | Program kecil agar komputer bisa mengenali ESP32 |
+| **Python** | Bahasa pemrograman; dipakai oleh PlatformIO dan alat pengolah data project ini |
+| **requirements.txt** | Daftar program Python yang perlu diinstal untuk project ini |
+| **venv (.venv)** | "Kotak" khusus berisi program Python untuk satu project, agar tidak tercampur |
+| **Terminal** | Jendela untuk mengetik perintah ke komputer |
 | **Dataset** | Kumpulan data yang nanti dipakai untuk melatih AI |
 | **FoG** | *Freezing of Gait*, kaki tiba-tiba "membeku" saat berjalan |
 

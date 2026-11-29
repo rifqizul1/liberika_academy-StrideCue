@@ -1,362 +1,334 @@
-# StrideCue
+# StrideCue 👟⌚
 
-**An AI-Powered Predictive Wearable for Preventing Freezing of Gait (FoG) in Parkinson's Disease**
+**Alat pakai (wearable) yang membantu penderita Parkinson agar tidak "membeku" saat berjalan.**
 
-StrideCue adalah sistem wearable dua perangkat (anklet + wristband) berbasis ESP32 untuk
-merekam pola berjalan dan memberikan *rhythmic haptic cueing* (getaran ritmis) sebagai
-bantuan eksternal bagi penderita Parkinson.
-
-> **Status: Tahap 2 — akuisisi data dan penyusunan dataset.**
-> Firmware saat ini **belum** melakukan deteksi atau prediksi FoG. Cue getaran hanya
-> dipicu manual oleh operator. Model AI akan dikembangkan setelah dataset berlabel tersedia.
->
-> Ini adalah prototipe riset, **bukan perangkat medis**. Pengujian dengan pasien memerlukan
-> persetujuan komite etik, informed consent, dan pendamping (lihat
-> [docs/recording_protocol.md](docs/recording_protocol.md)).
+Panduan ini dibuat untuk pemula. Ikuti langkahnya **berurutan dari atas ke bawah**, jangan
+dilompati. Kalau bingung dengan suatu istilah, lihat [Kamus Istilah](#-kamus-istilah) di bagian bawah.
 
 ---
 
-## Daftar isi
+## 📑 Daftar isi
 
-1. [Arsitektur sistem](#1-arsitektur-sistem)
-2. [Hardware dan wiring](#2-hardware-dan-wiring)
-3. [Struktur repository](#3-struktur-repository)
-4. [Instalasi](#4-instalasi)
-5. [Build dan upload](#5-build-dan-upload)
-6. [Pengujian](#6-pengujian)
-7. [Perintah Serial (anklet)](#7-perintah-serial-anklet)
-8. [Format data CSV](#8-format-data-csv)
-9. [Merekam dan menyiapkan dataset](#9-merekam-dan-menyiapkan-dataset)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Roadmap](#11-roadmap)
+1. [Apa itu StrideCue?](#-apa-itu-stridecue)
+2. [Yang perlu disiapkan](#-yang-perlu-disiapkan)
+3. [Video tutorial](#-video-tutorial)
+4. [Langkah 1 — Instal Git](#langkah-1--instal-git)
+5. [Langkah 2 — Instal VS Code dan PlatformIO](#langkah-2--instal-vs-code-dan-platformio)
+6. [Langkah 3 — Ambil (clone) project ini](#langkah-3--ambil-clone-project-ini)
+7. [Langkah 4 — Pastikan ESP32 terbaca komputer](#langkah-4--pastikan-esp32-terbaca-komputer)
+8. [Langkah 5 — Rangkai alatnya](#langkah-5--rangkai-alatnya)
+9. [Langkah 6 — Upload program ke kedua ESP32](#langkah-6--upload-program-ke-kedua-esp32)
+10. [Langkah 7 — Coba alatnya](#langkah-7--coba-alatnya)
+11. [Daftar tombol perintah](#-daftar-tombol-perintah)
+12. [Kalau ada masalah](#-kalau-ada-masalah)
+13. [Kamus istilah](#-kamus-istilah)
+14. [Untuk guru dan pengguna lanjut](#-untuk-guru-dan-pengguna-lanjut)
 
 ---
 
-## 1. Arsitektur sistem
+## 🧠 Apa itu StrideCue?
 
-```
-          ANKLET (kaki)                                WRISTBAND (tangan)
- ┌──────────────────────────────┐   ESP-NOW     ┌──────────────────────────────┐
- │ ESP32 DevKit V1              │  status cue   │ ESP32 DevKit V1              │
- │  ├─ MPU6050 (accel + gyro)   │ ────────────► │  ├─ Vibration motor          │
- │  ├─ FSR (tekanan tumit)      │   (5 Hz)      │  ├─ GSR (respons kulit)      │
- │  └─ Sampling 100 Hz, CSV     │ ◄──────────── │  └─ LED status link          │
- └──────────────┬───────────────┘ motor + GSR   └──────────────────────────────┘
-                │ USB Serial (460800)            (20 Hz)        Daya: baterai
-                ▼
-             Laptop ──► file .log ──► tools/prepare_dataset.py ──► dataset/
-```
+Penderita **Parkinson** kadang tiba-tiba merasa kakinya "menempel" di lantai dan tidak bisa
+melangkah, padahal ingin berjalan. Kejadian ini disebut **Freezing of Gait (FoG)**.
+Para peneliti menemukan bahwa **ketukan berirama** (seperti metronom) bisa membantu mereka
+melangkah lagi.
 
-- **Anklet** membaca MPU6050 dan FSR secara sinkron pada 100 Hz, menerima nilai GSR dan
-  status motor dari wristband, lalu mengirim semuanya sebagai satu baris CSV per sampel.
-- **Wristband** membangkitkan ritme getaran secara lokal (tidak terpengaruh jitter radio),
-  membaca GSR, dan melaporkan status motor aktual ke anklet.
-- **Pairing otomatis**: kedua alat saling menemukan lewat ESP-NOW, tanpa perlu memasukkan
-  alamat MAC.
-- **Failsafe**: jika wristband tidak menerima paket dari anklet selama 1 detik, motor berhenti.
-  Cue juga berhenti otomatis setelah 30 detik.
+StrideCue terdiri dari **dua alat**:
 
-## 2. Hardware dan wiring
+| Alat | Dipasang di | Isinya | Tugasnya |
+|---|---|---|---|
+| **Anklet** | Pergelangan kaki | ESP32, sensor gerak (MPU6050), sensor tekanan (FSR) | Merekam gerakan kaki |
+| **Wristband** | Pergelangan tangan | ESP32, motor getar, sensor kulit (GSR) | Memberi getaran berirama |
 
-### Komponen
+Kedua alat saling "mengobrol" **tanpa kabel** (pakai fitur ESP-NOW di ESP32).
+Anklet dihubungkan ke laptop dengan kabel USB untuk menyimpan data.
 
-| Perangkat | Komponen |
+> ℹ️ Saat ini alat **belum bisa mendeteksi FoG sendiri**. Kita sedang di tahap
+> **mengumpulkan data**. Data ini nanti dipakai untuk melatih kecerdasan buatan (AI).
+> Getaran masih dinyalakan manual dengan menekan tombol di laptop.
+
+> ⚠️ **Keselamatan:** Ini alat percobaan, **bukan alat medis**. Jangan mencoba alat ini
+> pada penderita Parkinson atau orang lain tanpa izin dan pendampingan guru.
+
+---
+
+## 🧰 Yang perlu disiapkan
+
+**Barang (hardware):**
+- [ ] 2 buah ESP32 DevKit V1 (beri label **KAKI** dan **TANGAN** pakai selotip)
+- [ ] 1 sensor MPU6050
+- [ ] 1 sensor FSR + 1 resistor (untuk pembagi tegangan)
+- [ ] 1 motor getar + transistor + dioda (rangkaian driver motor)
+- [ ] 1 modul sensor GSR + elektroda jari
+- [ ] Kabel jumper dan breadboard
+- [ ] Kabel USB **data** (bukan kabel yang hanya untuk mengecas)
+- [ ] Power bank kecil untuk menyalakan wristband
+
+**Program (software), semuanya gratis:**
+- [ ] Git
+- [ ] Visual Studio Code (VS Code)
+- [ ] Ekstensi PlatformIO di VS Code
+
+**Akun:**
+- [ ] Akun GitHub (opsional, hanya perlu kalau mau menyimpan perubahan ke GitHub)
+
+---
+
+## 🎬 Video tutorial
+
+Tonton video ini dulu supaya lebih mudah mengikuti langkah-langkah di bawah.
+*(Semua video berbahasa Indonesia dan dibuat oleh pihak lain. Tampilan di videomu mungkin
+sedikit berbeda karena versi program terus diperbarui.)*
+
+**Belajar Git dan GitHub:**
+- [Tutorial Git & GitHub untuk Pemula — dari nol sampai push project](https://www.youtube.com/watch?v=xQRR1OUg8tM)
+- [Install Git for Windows dan konfigurasinya](https://www.youtube.com/watch?v=5lCPTuegJIE)
+- [Tutorial Git Dasar](https://www.youtube.com/watch?v=fQbTeNX1mvM)
+
+**Cara clone (mengambil) repository GitHub di VS Code:**
+- [Clone/Download Repository GitHub dengan Visual Studio Code](https://www.youtube.com/watch?v=0CD5dNzdA3Q)
+
+**Instal PlatformIO untuk ESP32:**
+- [Cara Install PlatformIO dan Mulai Menggunakan ESP32](https://www.youtube.com/watch?v=jAl6a5tNwoI)
+- [Belajar PlatformIO VSCode ESP32 Arduino #1](https://www.youtube.com/watch?v=0VcG0UuilC8)
+
+---
+
+## Langkah 1 — Instal Git
+
+Git adalah program untuk mengambil dan menyimpan project dari GitHub.
+
+**Windows:**
+1. Buka https://git-scm.com/download/win — unduhan akan mulai otomatis.
+2. Jalankan file yang terunduh.
+3. Klik **Next** terus sampai selesai (pengaturan bawaan sudah benar), lalu klik **Finish**.
+
+**Linux (Ubuntu):** buka Terminal, ketik `sudo apt install git`, tekan Enter.
+
+✅ **Cek berhasil:** buka *Command Prompt* (Windows) atau *Terminal* (Linux), ketik
+`git --version`, tekan Enter. Kalau muncul tulisan seperti `git version 2.xx`, berarti berhasil.
+
+---
+
+## Langkah 2 — Instal VS Code dan PlatformIO
+
+**A. Instal VS Code**
+1. Buka https://code.visualstudio.com/ dan klik tombol **Download**.
+2. Jalankan file yang terunduh, klik **Next** sampai selesai.
+   Di Windows, centang **"Add to PATH"** jika ada pilihannya.
+
+**B. Instal PlatformIO di dalam VS Code**
+1. Buka VS Code.
+2. Klik ikon **Extensions** di sebelah kiri (ikon 4 kotak), atau tekan `Ctrl + Shift + X`.
+3. Ketik **PlatformIO IDE** di kotak pencarian.
+4. Klik **Install** pada hasil yang bergambar kepala semut 🐜.
+5. **Tunggu** sampai selesai (bisa 5–10 menit, perlu internet). Lihat pojok kanan bawah VS Code.
+6. Jika diminta, klik **Reload** atau tutup lalu buka lagi VS Code.
+
+✅ **Cek berhasil:** muncul ikon **kepala semut** 🐜 di bilah kiri VS Code.
+
+---
+
+## Langkah 3 — Ambil (clone) project ini
+
+"Clone" artinya menyalin project dari GitHub ke komputermu.
+
+> 💡 Simpan project di folder dengan nama sederhana, misalnya `C:\Proyek\`.
+> Hindari nama folder yang mengandung huruf/simbol aneh, karena PlatformIO kadang error.
+
+**Cara A — Clone lewat VS Code (disarankan)**
+1. Di halaman GitHub project ini, klik tombol hijau **`<> Code`**, lalu klik ikon 📋
+   untuk menyalin link (alamatnya berakhiran `.git`).
+2. Di VS Code, tekan `Ctrl + Shift + P`, ketik **Git: Clone**, tekan Enter.
+3. Tempel link tadi (`Ctrl + V`), tekan Enter.
+4. Pilih folder tempat menyimpan (misalnya `C:\Proyek\`).
+5. Saat ditanya *"Would you like to open the cloned repository?"*, klik **Open**.
+6. Jika muncul *"Do you trust the authors?"*, klik **Yes, I trust the authors**.
+
+**Cara B — Download ZIP (kalau Git bermasalah)**
+1. Di halaman GitHub, klik tombol hijau **`<> Code`** → **Download ZIP**.
+2. Klik kanan file ZIP → **Extract All** → **Extract**.
+3. Di VS Code: **File → Open Folder** → pilih folder hasil ekstrak.
+   Pastikan yang kamu buka adalah folder yang **langsung berisi file `platformio.ini`**
+   (kadang ada folder di dalam folder).
+
+✅ **Cek berhasil:** di panel kiri VS Code terlihat folder `src`, `docs`, `tools`, dan file
+`platformio.ini`. PlatformIO akan otomatis mengunduh bahan yang dibutuhkan —
+**tunggu sampai selesai** (pertama kali bisa beberapa menit).
+
+---
+
+## Langkah 4 — Pastikan ESP32 terbaca komputer
+
+1. Colokkan **satu** ESP32 ke laptop dengan kabel USB.
+2. **Windows:** klik kanan tombol Start → **Device Manager** → buka **Ports (COM & LPT)**.
+   Harus muncul tulisan seperti `Silicon Labs CP210x ... (COM3)` atau `USB-SERIAL CH340 (COM4)`.
+3. Kalau **tidak muncul**:
+   - Coba kabel USB lain (banyak kabel hanya untuk mengecas).
+   - Lihat tulisan di chip kecil dekat colokan USB pada ESP32, lalu instal drivernya:
+     - Tulisan **CP2102** → [driver CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers)
+     - Tulisan **CH340** → [driver CH340](https://www.wch-ic.com/downloads/CH341SER_EXE.html)
+   - Cabut lalu colok lagi ESP32 setelah driver terpasang.
+
+**Linux:** biasanya langsung terbaca. Jika nanti muncul *Permission denied*, minta bantuan guru
+(lihat [dokumentasi teknis](docs/technical.md#4-instalasi)).
+
+---
+
+## Langkah 5 — Rangkai alatnya
+
+> ⚠️ **Selalu cabut kabel USB/baterai sebelum memasang atau melepas kabel!**
+> Minta guru memeriksa rangkaian sebelum dinyalakan pertama kali.
+
+### Anklet (ESP32 berlabel KAKI)
+
+| Komponen | Kaki komponen | Sambungkan ke ESP32 |
+|---|---|---|
+| MPU6050 | VCC | 3V3 |
+| MPU6050 | GND | GND |
+| MPU6050 | SDA | D21 (GPIO21) |
+| MPU6050 | SCL | D22 (GPIO22) |
+| FSR | Titik tengah pembagi tegangan (FSR + resistor) | D35 (GPIO35) |
+
+### Wristband (ESP32 berlabel TANGAN)
+
+| Komponen | Kaki komponen | Sambungkan ke ESP32 |
+|---|---|---|
+| Motor getar | Lewat transistor (kaki basis/gate) | D25 (GPIO25) |
+| Sensor GSR | Sinyal (SIG) | D34 (GPIO34) |
+| Sensor GSR | VCC | 3V3 |
+| Sensor GSR | GND | GND |
+| Power bank | Kabel USB | Colokan USB ESP32 (cara paling mudah dan aman) |
+
+Catatan penting:
+- Motor getar **jangan** disambung langsung ke pin ESP32. Arusnya terlalu besar dan bisa
+  merusak ESP32. Gunakan transistor.
+- Sensor dihubungkan ke **3V3**, bukan 5V.
+- Elektroda GSR dipasang di **jari telunjuk dan jari tengah**.
+
+---
+
+## Langkah 6 — Upload program ke kedua ESP32
+
+Project ini punya **dua program**: satu untuk **anklet**, satu untuk **wristband**.
+Kita upload **satu per satu**.
+
+### 6A. Upload ke anklet
+1. Colokkan **hanya** ESP32 berlabel **KAKI**.
+2. Klik ikon **kepala semut** 🐜 di bilah kiri VS Code.
+3. Di bagian **PROJECT TASKS**, buka folder **`anklet`** → **General** → klik **Upload**.
+4. Tunggu sampai di terminal bawah muncul tulisan hijau **`SUCCESS`**.
+
+### 6B. Upload ke wristband
+1. Cabut ESP32 KAKI, lalu colokkan **hanya** ESP32 berlabel **TANGAN**.
+2. Di **PROJECT TASKS**, buka folder **`wristband`** → **General** → klik **Upload**.
+3. Tunggu sampai muncul **`SUCCESS`**.
+
+> ⚠️ Jangan tertukar! Program `anklet` hanya untuk ESP32 KAKI, program `wristband` hanya
+> untuk ESP32 TANGAN.
+
+> 💡 Kalau upload macet di tulisan `Connecting........`, **tekan dan tahan tombol BOOT**
+> di ESP32 sampai upload berjalan, lalu lepaskan.
+
+---
+
+## Langkah 7 — Coba alatnya
+
+1. Nyalakan **wristband** (colok ke power bank/baterai).
+2. Colokkan **anklet** ke laptop.
+3. Di **PROJECT TASKS** → **`anklet`** → **General** → klik **Monitor**.
+4. Klik di dalam jendela terminal bawah supaya kamu bisa mengetik.
+5. Ikuti tabel ini dan centang yang berhasil:
+
+| ✔ | Lakukan ini | Yang harus terjadi |
+|---|---|---|
+| [ ] | Tunggu beberapa detik | Muncul `# sensors_ok`, lalu `# link_up`. **Lampu biru** di wristband menyala |
+| [ ] | Tekan tombol **`s`** | Muncul banyak baris angka yang terus bergerak (data sensor) |
+| [ ] | Gerakkan sensor MPU6050 | Angka di kolom `ax ay az gx gy gz` berubah |
+| [ ] | Tekan sensor FSR dengan jari | Angka di kolom `fsr` berubah |
+| [ ] | Pegang elektroda GSR | Angka di kolom `gsr` berubah pelan-pelan |
+| [ ] | Tekan **`c`** | Wristband **bergetar berirama** |
+| [ ] | Tekan **`+`** beberapa kali | Getaran menjadi lebih cepat |
+| [ ] | Tekan **`x`** | Getaran berhenti |
+| [ ] | Tekan **`s`** lagi | Data berhenti, muncul `# session_stop ... missed_ticks=0` |
+
+🎉 Kalau semua tercentang, alatmu sudah bekerja!
+
+Semua yang tampil di Monitor otomatis disimpan sebagai file
+`platformio-device-monitor-....log` di folder project.
+
+---
+
+## ⌨️ Daftar tombol perintah
+
+Ketik satu huruf di jendela Monitor anklet (tidak perlu tekan Enter):
+
+| Tombol | Fungsinya |
 |---|---|
-| Anklet | ESP32 DevKit V1, MPU6050, FSR + resistor pembagi tegangan, kabel USB |
-| Wristband | ESP32 DevKit V1, vibration motor + driver (transistor NPN/MOSFET + dioda flyback), modul GSR + elektroda jari, baterai (LiPo 1 sel + regulator 3.3 V, atau power bank) |
+| `s` | Mulai / berhenti merekam data |
+| `c` | Nyalakan getaran di wristband |
+| `x` | Matikan getaran |
+| `+` / `-` | Getaran lebih cepat / lebih lambat |
+| `]` / `[` | Getaran lebih lama / lebih singkat setiap ketukan |
+| `m` | Beri tanda (marker) pada data |
+| `0` – `9` | Beri label aktivitas (misalnya 1 = berdiri, 2 = berjalan) |
+| `?` | Tampilkan bantuan |
 
-### Wiring anklet
+Baris yang diawali tanda `#` adalah pesan, bukan data sensor.
 
-| Komponen | Pin komponen | Pin ESP32 |
-|---|---|---|
-| MPU6050 | VCC / GND | 3V3 / GND |
-| MPU6050 | SDA | GPIO21 |
-| MPU6050 | SCL | GPIO22 |
-| FSR | Output pembagi tegangan | GPIO35 (ADC1) |
+---
 
-### Wiring wristband
+## 🆘 Kalau ada masalah
 
-| Komponen | Pin komponen | Pin ESP32 |
-|---|---|---|
-| Vibration motor | Input driver (basis/gate) | GPIO25 |
-| GSR | Sinyal analog | GPIO34 (ADC1) |
-| GSR | VCC / GND | 3V3 / GND |
-| LED status | — (LED onboard) | GPIO2 |
-
-Catatan:
-- Jangan menyambung motor langsung ke GPIO; gunakan transistor/driver. Arus motor getar
-  (60–100 mA) melebihi batas aman pin ESP32.
-- FSR dan GSR sengaja memakai pin **ADC1** (GPIO32–39) karena ADC2 tidak dapat dipakai
-  saat radio Wi-Fi/ESP-NOW aktif.
-- Semua pin diatur di [`src/common/config.h`](src/common/config.h).
-
-## 3. Struktur repository
-
-```
-StrideCue/
-├── platformio.ini            dua environment: anklet & wristband
-├── requirements.txt          dependensi Python (PlatformIO)
-├── src/
-│   ├── common/               dipakai kedua firmware
-│   │   ├── config.h          pin, sampling rate, parameter cue & link
-│   │   ├── protocol.h        format paket ESP-NOW
-│   │   └── radio.*           lapisan ESP-NOW + pairing otomatis
-│   ├── anklet/
-│   │   ├── main.cpp          scheduler 100 Hz, perintah Serial, sesi rekaman
-│   │   ├── sensors.*         pembacaan MPU6050 + FSR
-│   │   ├── datalog.*         format baris CSV
-│   │   └── wrist_link.*      status cue, komunikasi ke wristband, terima GSR
-│   └── wristband/
-│       ├── main.cpp          terima cue, baca GSR, kirim status, failsafe
-│       └── haptics.*         pemutar pola getaran ritmis non-blocking
-├── tools/
-│   └── prepare_dataset.py    log Serial → dataset per trial + metrik kualitas
-└── docs/
-    └── recording_protocol.md protokol rekaman dataset
-```
-
-## 4. Instalasi
-
-Pilih **Opsi A (VS Code)** jika baru memakai PlatformIO; cara ini sama di Windows dan Linux.
-Opsi B dan C untuk pengguna command line.
-
-### Opsi A — VS Code (Windows & Linux, disarankan)
-
-1. Instal [Git](https://git-scm.com/downloads) dan [VS Code](https://code.visualstudio.com/).
-2. Di VS Code, buka tab **Extensions** (`Ctrl+Shift+X`), cari dan instal **PlatformIO IDE**.
-   Ekstensi ini sudah membawa Python dan PlatformIO Core sendiri; tunggu hingga instalasi
-   selesai lalu restart VS Code.
-3. Clone repository:
-   - `Ctrl+Shift+P` → **Git: Clone** → tempel URL repository, atau
-   - di terminal: `git clone https://github.com/<username>/StrideCue.git`
-4. Buka foldernya (`File → Open Folder`). PlatformIO akan mengunduh platform ESP32 dan
-   library secara otomatis (unduhan pertama bisa beberapa menit).
-5. Untuk menjalankan perintah `pio` dari terminal VS Code, buka sidebar PlatformIO →
-   **Quick Access → Miscellaneous → PlatformIO Core CLI**.
-6. Pasang driver USB dan cek port (lihat [Driver USB dan port serial](#driver-usb-dan-port-serial)).
-
-### Opsi B — Command line di Linux
-
-```bash
-git clone https://github.com/<username>/StrideCue.git
-cd StrideCue
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pio run                            # build kedua firmware (unduhan pertama agak lama)
-```
-
-Izin akses port serial (sekali saja):
-
-```bash
-sudo usermod -aG dialout $USER     # Ubuntu/Debian
-sudo usermod -aG uucp $USER        # Arch Linux
-# logout lalu login kembali
-```
-
-### Opsi C — Command line di Windows
-
-1. Instal [Python 3](https://www.python.org/downloads/windows/) (≥ 3.8). Pada installer,
-   **centang "Add python.exe to PATH"**.
-2. Instal [Git for Windows](https://git-scm.com/download/win).
-3. Buka **PowerShell**, lalu jalankan:
-
-```powershell
-git clone https://github.com/<username>/StrideCue.git
-cd StrideCue
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pio run                            # build kedua firmware (unduhan pertama agak lama)
-```
-
-Jika muncul error *"running scripts is disabled on this system"* saat aktivasi venv,
-jalankan sekali lalu ulangi aktivasi:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-Pengguna Command Prompt (cmd) memakai `.venv\Scripts\activate.bat`. Setiap membuka
-terminal baru, aktifkan venv lagi sebelum memakai `pio`.
-
-### Driver USB dan port serial
-
-ESP32 DevKit V1 memakai chip USB-serial **CP2102** (Silicon Labs) atau **CH340** (WCH);
-tulisan pada chip kecil di dekat port USB menunjukkan jenisnya.
-
-| | Windows | Linux |
-|---|---|---|
-| Driver | Biasanya terpasang otomatis lewat Windows Update. Jika tidak: [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) atau [CH340](https://www.wch-ic.com/downloads/CH341SER_EXE.html) | Sudah ada di kernel |
-| Nama port | `COM3`, `COM4`, ... | `/dev/ttyUSB0`, `/dev/ttyUSB1`, ... |
-| Cara cek | **Device Manager → Ports (COM & LPT)** atau `pio device list` | `pio device list` |
-
-Jika board tidak muncul sama sekali, kemungkinan besar kabel USB hanya untuk charging;
-gunakan kabel data.
-
-## 5. Build dan upload
-
-Project ini berisi **dua firmware**. Setiap ESP32 di-upload dengan environment yang berbeda.
-Beri label fisik pada tiap board (mis. "KAKI" dan "TANGAN") agar tidak tertukar.
-
-### Satu board per upload (paling mudah)
-
-```bash
-# Colok HANYA ESP32 anklet
-pio run -e anklet -t upload
-
-# Cabut, colok HANYA ESP32 wristband
-pio run -e wristband -t upload
-```
-
-### Kedua board tercolok bersamaan
-
-```bash
-pio device list                                             # lihat port masing-masing
-
-# Linux
-pio run -e anklet    -t upload --upload-port /dev/ttyUSB0
-pio run -e wristband -t upload --upload-port /dev/ttyUSB1
-
-# Windows (sesuaikan nomor COM dari Device Manager)
-pio run -e anklet    -t upload --upload-port COM3
-pio run -e wristband -t upload --upload-port COM4
-```
-
-Nomor port bisa berubah setelah board dicabut-colok; cek ulang dengan `pio device list`.
-Untuk Serial Monitor, tambahkan `--port <port>` dengan cara yang sama.
-
-### Lewat VS Code
-
-Sidebar PlatformIO → **Project Tasks** → buka `anklet` atau `wristband` → **Upload**.
-Hindari tombol upload di status bar saat environment "Default" terpilih, karena itu akan
-meng-upload kedua firmware ke board yang sama.
-
-### Membuka Serial Monitor
-
-```bash
-pio device monitor -e anklet       # data CSV + perintah; otomatis disimpan ke file .log
-pio device monitor -e wristband    # opsional: status link & cue
-```
-
-## 6. Pengujian
-
-Lakukan berurutan setelah kedua board di-upload.
-
-| # | Langkah | Hasil yang diharapkan |
-|---|---|---|
-| 1 | Nyalakan wristband, buka monitor wristband | `# StrideCue wristband`, LED mati |
-| 2 | Nyalakan anklet, buka monitor anklet | `# sensors_ok`, lalu `# link_paired ...` dan `# link_up`; LED wristband menyala |
-| 3 | Tekan `s` di anklet | Header CSV lalu ±100 baris/detik; diam → `az` ≈ ±9.8, gyro ≈ 0 |
-| 4 | Tekan FSR / gerakkan kaki | Kolom `fsr` dan `ax..gz` berubah |
-| 5 | Sentuh elektroda GSR | Kolom `gsr` berisi 0–4095 dan berubah perlahan |
-| 6 | Tekan `c` | Wristband bergetar 100 BPM; kolom `cue`=1, `motor` berganti 1/0 |
-| 7 | Tekan `+` / `-` / `]` / `[` | Ritme getaran berubah |
-| 8 | Tekan `x`, lalu `s` | Getaran berhenti; `# session_stop ... missed_ticks=0` |
-| 9 | Saat cue aktif, matikan anklet | Dalam ±1 s motor berhenti, wristband: `# cue_failsafe_stop`, LED mati |
-
-## 7. Perintah Serial (anklet)
-
-Satu karakter, tanpa Enter.
-
-| Tombol | Fungsi |
+| Masalah | Coba ini |
 |---|---|
-| `s` | Mulai / berhenti streaming CSV (satu kali mulai–berhenti = satu trial) |
-| `0`–`9` | Set label aktivitas (lihat protokol rekaman) |
-| `m` | Marker sinkronisasi video (`marker` +1) |
-| `c` / `x` | Mulai / hentikan cue getaran di wristband |
-| `+` / `-` | BPM cue ±5 (40–180) |
-| `]` / `[` | Lebar pulsa ±10 ms |
-| `?` | Bantuan dan status |
+| ESP32 tidak muncul di Device Manager | Ganti kabel USB, instal driver ([Langkah 4](#langkah-4--pastikan-esp32-terbaca-komputer)) |
+| Upload macet di `Connecting....` | Tahan tombol **BOOT** di ESP32 saat upload |
+| `Access is denied` / port sedang dipakai | Tutup jendela Monitor yang masih terbuka (klik ikon 🗑️ di terminal), lalu upload lagi |
+| Tulisan di Monitor berupa huruf acak | Buka Monitor lewat **PROJECT TASKS → anklet → Monitor**, bukan aplikasi lain |
+| Muncul `ERROR MPU6050 tidak ditemukan` | Cek kabel SDA (D21), SCL (D22), VCC (3V3), GND |
+| Tidak muncul `link_up`, lampu biru wristband mati | Pastikan wristband menyala; upload ulang **kedua** ESP32 (mungkin programnya tertukar) |
+| Wristband tidak bergetar | Cek rangkaian transistor dan kabel motor ke D25 |
+| Kolom `gsr` isinya `-1` | Wristband belum tersambung (lihat baris di atas) |
+| Kolom `fsr` atau `gsr` selalu 0 atau 4095 | Cek kabel sensor dan resistor |
+| PlatformIO lama sekali / error saat pertama dibuka | Pastikan internet lancar, tunggu sampai selesai, lalu tutup dan buka lagi VS Code |
 
-Baris yang diawali `#` adalah pesan status, bukan data.
+Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke guru.
 
-## 8. Format data CSV
+---
 
-```
-session,seq,t_us,ax,ay,az,gx,gy,gz,fsr,gsr,label,marker,cue,motor
-```
+## 📖 Kamus istilah
 
-| Kolom | Satuan / arti |
+| Istilah | Artinya |
 |---|---|
-| `session` | Nomor trial sejak boot |
-| `seq` | Indeks tick sampling; loncatan = sampel hilang |
-| `t_us` | Waktu sampel, mikrodetik sejak boot |
-| `ax, ay, az` | Akselerasi, m/s² (range ±8 g) |
-| `gx, gy, gz` | Kecepatan sudut, rad/s (range ±500 °/s) |
-| `fsr` | ADC raw 0–4095 (anklet) |
-| `gsr` | ADC raw 0–4095 dari wristband (rata-rata 8 pembacaan, update 20 Hz); `-1` = wristband tidak terhubung |
-| `label` | Label aktivitas operator (bukan ground truth FoG) |
-| `marker` | Penghitung marker sinkronisasi |
-| `cue` | 1 = cue diperintahkan anklet |
-| `motor` | 1 = motor wristband menyala (laporan wristband) |
+| **ESP32** | Komputer mini (mikrokontroler) yang menjalankan program alat ini |
+| **Sensor** | Komponen yang "merasakan" sesuatu, misalnya gerakan atau tekanan |
+| **MPU6050** | Sensor gerak: mengukur percepatan dan putaran |
+| **FSR** | Sensor tekanan: makin ditekan, nilainya makin berubah |
+| **GSR** | Sensor kulit: mengukur perubahan keringat di kulit (bisa menandakan stres) |
+| **Motor getar** | Motor kecil yang bergetar, seperti di HP |
+| **Wearable** | Alat elektronik yang dipakai di badan |
+| **ESP-NOW** | Cara dua ESP32 berkirim pesan tanpa kabel dan tanpa Wi-Fi rumah |
+| **Git** | Program untuk mengambil dan menyimpan versi project |
+| **GitHub** | Situs tempat menyimpan project secara online |
+| **Repository (repo)** | Folder project yang disimpan di GitHub |
+| **Clone** | Menyalin repository dari GitHub ke komputer |
+| **VS Code** | Aplikasi untuk menulis dan membuka kode program |
+| **PlatformIO** | Ekstensi VS Code untuk memprogram ESP32 |
+| **Upload** | Mengirim program dari laptop ke ESP32 |
+| **Serial Monitor** | Jendela untuk melihat pesan dari ESP32 dan mengirim perintah |
+| **Port COM** | "Alamat" colokan USB tempat ESP32 terhubung di Windows |
+| **Driver** | Program kecil agar komputer bisa mengenali ESP32 |
+| **Dataset** | Kumpulan data yang nanti dipakai untuk melatih AI |
+| **FoG** | *Freezing of Gait*, kaki tiba-tiba "membeku" saat berjalan |
 
-Data disimpan **mentah** (tanpa filter) agar pemrosesan dapat diulang dan diubah pada tahap
-analisis.
+---
 
-## 9. Merekam dan menyiapkan dataset
+## 👩‍🏫 Untuk guru dan pengguna lanjut
 
-1. Ikuti [docs/recording_protocol.md](docs/recording_protocol.md) (pemasangan, sinkronisasi
-   video, daftar trial, label).
-2. Rekam lewat `pio device monitor -e anklet`. Output tersimpan otomatis sebagai
-   `platformio-device-monitor-<tanggal>-<jam>.log`.
-3. Ubah log menjadi dataset:
-
-Linux:
-
-```bash
-python3 tools/prepare_dataset.py platformio-device-monitor-261129-101500.log \
-    --subject S01 --condition OFF \
-    --trial T0_calib,T1_straight,T2_turn,T3_doorway,T4_dualtask,T5_cue \
-    --notes "ankle=R wrist=L video=S01_OFF_20261129.mp4"
-```
-
-Windows (PowerShell; baris lanjutan memakai backtick `` ` ``):
-
-```powershell
-py tools\prepare_dataset.py platformio-device-monitor-261129-101500.log `
-    --subject S01 --condition OFF `
-    --trial T0_calib,T1_straight,T2_turn,T3_doorway,T4_dualtask,T5_cue `
-    --notes "ankle=R wrist=L video=S01_OFF_20261129.mp4"
-```
-
-Hasil:
-
-```
-dataset/logs/               salinan log mentah
-dataset/sessions/S01/*.csv  satu file per trial (+ kolom t_s)
-dataset/sessions.csv        indeks + metrik kualitas (rate, sampel hilang, saturasi, QC)
-```
-
-Folder `dataset/` dan file `.log` **tidak** di-commit ke Git (data kesehatan).
-Gunakan ID pseudonim (`S01`, `S02`, ...), jangan nama asli.
-
-## 10. Troubleshooting
-
-| Gejala | Penyebab / solusi |
-|---|---|
-| Karakter acak di monitor | Baud bukan 460800; jalankan monitor dari folder project ini |
-| Upload berhenti di `Connecting....` | Tahan tombol **BOOT** sampai upload berjalan |
-| `Permission denied` pada port (Linux) | Tambahkan user ke grup `dialout`/`uucp` (lihat Instalasi) |
-| Board tidak muncul di Device Manager (Windows) | Pasang driver CP210x/CH340; gunakan kabel USB data |
-| `Access is denied` / `could not open port 'COMx'` (Windows) | Port sedang dipakai Serial Monitor lain atau Arduino IDE; tutup lalu ulangi |
-| `pio` / `python` tidak dikenali (Windows) | Aktifkan venv (`.venv\Scripts\Activate.ps1`), atau pakai terminal **PlatformIO Core CLI** di VS Code; pastikan Python dicentang "Add to PATH" |
-| `# ERROR MPU6050 tidak ditemukan` | Cek SDA/SCL, VCC 3.3 V; kabel panjang → turunkan `I2C_CLOCK_HZ` |
-| `link_up` tidak pernah muncul | Firmware tertukar / versi lama; upload ulang keduanya. `LINK_PAIR_ID` dan `LINK_CHANNEL` harus sama |
-| `link_lost` berulang | Jarak terlalu jauh atau baterai wristband lemah |
-| `gsr` selalu `-1` | Wristband tidak terhubung |
-| `gsr` selalu 0 atau 4095 | Cek wiring modul GSR dan elektroda |
-| `missed_ticks` bertambah | Kabel USB kurang baik; ganti kabel |
-| `prepare_dataset.py` → `CEK: ...` | Lihat tabel QC di [docs/recording_protocol.md](docs/recording_protocol.md) |
-
-## 11. Roadmap
-
-| Tahap | Isi | Status |
-|---|---|---|
-| 1 | Akuisisi data sensor terstruktur 100 Hz | ✅ |
-| 2 | Protokol rekaman + tool dataset; dua perangkat via ESP-NOW | ✅ (perlu uji hardware) |
-| 3 | Pelabelan episode FoG dari video tersinkron | ⏳ |
-| 4 | Ekstraksi fitur offline (deteksi langkah, cadence, freeze index, dll.) | ⏳ |
-| 5 | Pelatihan & validasi model (validasi per subjek) | ⏳ |
-| 6 | Deployment model ke ESP32, cue otomatis | ⏳ |
-| 7 | Perekaman mandiri (microSD), aplikasi monitoring | ⏳ |
+- [Dokumentasi teknis](docs/technical.md) — arsitektur sistem, instalasi lewat command line
+  (Windows & Linux), upload dengan port tertentu, format data CSV, cara menyiapkan dataset,
+  troubleshooting lengkap, dan roadmap.
+- [Protokol rekaman dataset](docs/recording_protocol.md) — tata cara merekam data, termasuk
+  etika dan keselamatan.
+- Semua pengaturan pin ada di [`src/common/config.h`](src/common/config.h).

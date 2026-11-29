@@ -117,30 +117,82 @@ StrideCue/
 
 ## 4. Instalasi
 
-### Opsi A — VS Code (disarankan)
+Pilih **Opsi A (VS Code)** jika baru memakai PlatformIO; cara ini sama di Windows dan Linux.
+Opsi B dan C untuk pengguna command line.
 
-1. Instal [VS Code](https://code.visualstudio.com/) dan ekstensi **PlatformIO IDE**.
-2. Clone repository ini, lalu buka foldernya di VS Code (`File → Open Folder`).
-3. PlatformIO akan mengunduh platform ESP32 dan library secara otomatis.
+### Opsi A — VS Code (Windows & Linux, disarankan)
 
-### Opsi B — Command line
+1. Instal [Git](https://git-scm.com/downloads) dan [VS Code](https://code.visualstudio.com/).
+2. Di VS Code, buka tab **Extensions** (`Ctrl+Shift+X`), cari dan instal **PlatformIO IDE**.
+   Ekstensi ini sudah membawa Python dan PlatformIO Core sendiri; tunggu hingga instalasi
+   selesai lalu restart VS Code.
+3. Clone repository:
+   - `Ctrl+Shift+P` → **Git: Clone** → tempel URL repository, atau
+   - di terminal: `git clone https://github.com/<username>/StrideCue.git`
+4. Buka foldernya (`File → Open Folder`). PlatformIO akan mengunduh platform ESP32 dan
+   library secara otomatis (unduhan pertama bisa beberapa menit).
+5. Untuk menjalankan perintah `pio` dari terminal VS Code, buka sidebar PlatformIO →
+   **Quick Access → Miscellaneous → PlatformIO Core CLI**.
+6. Pasang driver USB dan cek port (lihat [Driver USB dan port serial](#driver-usb-dan-port-serial)).
+
+### Opsi B — Command line di Linux
 
 ```bash
 git clone https://github.com/<username>/StrideCue.git
 cd StrideCue
 python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 pio run                            # build kedua firmware (unduhan pertama agak lama)
 ```
 
-### Izin port serial (Linux)
+Izin akses port serial (sekali saja):
 
 ```bash
 sudo usermod -aG dialout $USER     # Ubuntu/Debian
 sudo usermod -aG uucp $USER        # Arch Linux
 # logout lalu login kembali
 ```
+
+### Opsi C — Command line di Windows
+
+1. Instal [Python 3](https://www.python.org/downloads/windows/) (≥ 3.8). Pada installer,
+   **centang "Add python.exe to PATH"**.
+2. Instal [Git for Windows](https://git-scm.com/download/win).
+3. Buka **PowerShell**, lalu jalankan:
+
+```powershell
+git clone https://github.com/<username>/StrideCue.git
+cd StrideCue
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pio run                            # build kedua firmware (unduhan pertama agak lama)
+```
+
+Jika muncul error *"running scripts is disabled on this system"* saat aktivasi venv,
+jalankan sekali lalu ulangi aktivasi:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Pengguna Command Prompt (cmd) memakai `.venv\Scripts\activate.bat`. Setiap membuka
+terminal baru, aktifkan venv lagi sebelum memakai `pio`.
+
+### Driver USB dan port serial
+
+ESP32 DevKit V1 memakai chip USB-serial **CP2102** (Silicon Labs) atau **CH340** (WCH);
+tulisan pada chip kecil di dekat port USB menunjukkan jenisnya.
+
+| | Windows | Linux |
+|---|---|---|
+| Driver | Biasanya terpasang otomatis lewat Windows Update. Jika tidak: [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) atau [CH340](https://www.wch-ic.com/downloads/CH341SER_EXE.html) | Sudah ada di kernel |
+| Nama port | `COM3`, `COM4`, ... | `/dev/ttyUSB0`, `/dev/ttyUSB1`, ... |
+| Cara cek | **Device Manager → Ports (COM & LPT)** atau `pio device list` | `pio device list` |
+
+Jika board tidak muncul sama sekali, kemungkinan besar kabel USB hanya untuk charging;
+gunakan kabel data.
 
 ## 5. Build dan upload
 
@@ -161,9 +213,18 @@ pio run -e wristband -t upload
 
 ```bash
 pio device list                                             # lihat port masing-masing
+
+# Linux
 pio run -e anklet    -t upload --upload-port /dev/ttyUSB0
 pio run -e wristband -t upload --upload-port /dev/ttyUSB1
+
+# Windows (sesuaikan nomor COM dari Device Manager)
+pio run -e anklet    -t upload --upload-port COM3
+pio run -e wristband -t upload --upload-port COM4
 ```
+
+Nomor port bisa berubah setelah board dicabut-colok; cek ulang dengan `pio device list`.
+Untuk Serial Monitor, tambahkan `--port <port>` dengan cara yang sama.
 
 ### Lewat VS Code
 
@@ -241,10 +302,21 @@ analisis.
    `platformio-device-monitor-<tanggal>-<jam>.log`.
 3. Ubah log menjadi dataset:
 
+Linux:
+
 ```bash
 python3 tools/prepare_dataset.py platformio-device-monitor-261129-101500.log \
     --subject S01 --condition OFF \
     --trial T0_calib,T1_straight,T2_turn,T3_doorway,T4_dualtask,T5_cue \
+    --notes "ankle=R wrist=L video=S01_OFF_20261129.mp4"
+```
+
+Windows (PowerShell; baris lanjutan memakai backtick `` ` ``):
+
+```powershell
+py tools\prepare_dataset.py platformio-device-monitor-261129-101500.log `
+    --subject S01 --condition OFF `
+    --trial T0_calib,T1_straight,T2_turn,T3_doorway,T4_dualtask,T5_cue `
     --notes "ankle=R wrist=L video=S01_OFF_20261129.mp4"
 ```
 
@@ -265,7 +337,10 @@ Gunakan ID pseudonim (`S01`, `S02`, ...), jangan nama asli.
 |---|---|
 | Karakter acak di monitor | Baud bukan 460800; jalankan monitor dari folder project ini |
 | Upload berhenti di `Connecting....` | Tahan tombol **BOOT** sampai upload berjalan |
-| `Permission denied` pada port | Tambahkan user ke grup `dialout`/`uucp` (lihat Instalasi) |
+| `Permission denied` pada port (Linux) | Tambahkan user ke grup `dialout`/`uucp` (lihat Instalasi) |
+| Board tidak muncul di Device Manager (Windows) | Pasang driver CP210x/CH340; gunakan kabel USB data |
+| `Access is denied` / `could not open port 'COMx'` (Windows) | Port sedang dipakai Serial Monitor lain atau Arduino IDE; tutup lalu ulangi |
+| `pio` / `python` tidak dikenali (Windows) | Aktifkan venv (`.venv\Scripts\Activate.ps1`), atau pakai terminal **PlatformIO Core CLI** di VS Code; pastikan Python dicentang "Add to PATH" |
 | `# ERROR MPU6050 tidak ditemukan` | Cek SDA/SCL, VCC 3.3 V; kabel panjang → turunkan `I2C_CLOCK_HZ` |
 | `link_up` tidak pernah muncul | Firmware tertukar / versi lama; upload ulang keduanya. `LINK_PAIR_ID` dan `LINK_CHANNEL` harus sama |
 | `link_lost` berulang | Jarak terlalu jauh atau baterai wristband lemah |

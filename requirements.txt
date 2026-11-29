@@ -1,0 +1,9 @@
+# StrideCue — dependensi Python
+# Instal: pip install -r requirements.txt   (Python >= 3.8)
+#
+# PlatformIO Core: build & upload firmware ESP32 (anklet dan wristband).
+# Platform espressif32 dan library Arduino diunduh otomatis oleh PlatformIO
+# sesuai versi di platformio.ini.
+platformio==6.2.0
+#
+# tools/prepare_dataset.py hanya memakai pustaka standar Python (tanpa dependensi tambahan).

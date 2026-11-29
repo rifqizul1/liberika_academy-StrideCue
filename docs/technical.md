@@ -1,6 +1,6 @@
 # StrideCue — Dokumentasi Teknis
 
-> Untuk guru dan pengguna lanjut. Panduan pemula ada di [README](../README.md).
+> Untuk pengguna lanjut. Panduan pemula ada di [README](../README.md).
 
 **An AI-Powered Predictive Wearable for Preventing Freezing of Gait (FoG) in Parkinson's Disease**
 

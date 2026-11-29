@@ -22,7 +22,7 @@ dilompati. Kalau bingung dengan suatu istilah, lihat [Kamus Istilah](#-kamus-ist
 11. [Daftar tombol perintah](#-daftar-tombol-perintah)
 12. [Kalau ada masalah](#-kalau-ada-masalah)
 13. [Kamus istilah](#-kamus-istilah)
-14. [Untuk guru dan pengguna lanjut](#-untuk-guru-dan-pengguna-lanjut)
+14. [Untuk pengguna lanjut](#-untuk-pengguna-lanjut)
 
 ---
 
@@ -48,7 +48,7 @@ Anklet dihubungkan ke laptop dengan kabel USB untuk menyimpan data.
 > Getaran masih dinyalakan manual dengan menekan tombol di laptop.
 
 > ⚠️ **Keselamatan:** Ini alat percobaan, **bukan alat medis**. Jangan mencoba alat ini
-> pada penderita Parkinson atau orang lain tanpa izin dan pendampingan guru.
+> pada penderita Parkinson atau orang lain tanpa izin dan pendampingan.
 
 ---
 
@@ -170,7 +170,7 @@ Git adalah program untuk mengambil dan menyimpan project dari GitHub.
      - Tulisan **CH340** → [driver CH340](https://www.wch-ic.com/downloads/CH341SER_EXE.html)
    - Cabut lalu colok lagi ESP32 setelah driver terpasang.
 
-**Linux:** biasanya langsung terbaca. Jika nanti muncul *Permission denied*, minta bantuan guru
+**Linux:** biasanya langsung terbaca. Jika nanti muncul *Permission denied*, minta bantuan pendamping
 (lihat [dokumentasi teknis](docs/technical.md#4-instalasi)).
 
 ---
@@ -178,7 +178,7 @@ Git adalah program untuk mengambil dan menyimpan project dari GitHub.
 ## Langkah 5 — Rangkai alatnya
 
 > ⚠️ **Selalu cabut kabel USB/baterai sebelum memasang atau melepas kabel!**
-> Minta guru memeriksa rangkaian sebelum dinyalakan pertama kali.
+> Minta pendamping memeriksa rangkaian sebelum dinyalakan pertama kali.
 
 ### Anklet (ESP32 berlabel KAKI)
 
@@ -293,7 +293,7 @@ Baris yang diawali tanda `#` adalah pesan, bukan data sensor.
 | Kolom `fsr` atau `gsr` selalu 0 atau 4095 | Cek kabel sensor dan resistor |
 | PlatformIO lama sekali / error saat pertama dibuka | Pastikan internet lancar, tunggu sampai selesai, lalu tutup dan buka lagi VS Code |
 
-Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke guru.
+Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke pendamping.
 
 ---
 
@@ -324,7 +324,7 @@ Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke g
 
 ---
 
-## 👩‍🏫 Untuk guru dan pengguna lanjut
+## 🛠️ Untuk pengguna lanjut
 
 - [Dokumentasi teknis](docs/technical.md) — arsitektur sistem, instalasi lewat command line
   (Windows & Linux), upload dengan port tertentu, format data CSV, cara menyiapkan dataset,

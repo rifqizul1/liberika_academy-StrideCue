@@ -330,4 +330,5 @@ Masih bingung? Catat **tulisan error-nya** (atau foto layar), lalu tanyakan ke p
   troubleshooting lengkap, dan roadmap.
 - [Protokol rekaman dataset](docs/recording_protocol.md) — tata cara merekam data, termasuk
   etika dan keselamatan.
+- [Dashboard monitoring](app/README.md) — aplikasi web lokal (prototipe dengan data simulasi).
 - Semua pengaturan pin ada di [`src/common/config.h`](src/common/config.h).

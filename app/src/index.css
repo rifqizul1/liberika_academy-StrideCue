@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #F8FAFC;
+  --color-primary: #2563EB;
+  --color-primary-dark: #1D4ED8;
+  --color-secondary: #06B6D4;
+  --color-success: #16A34A;
+  --color-warning: #F59E0B;
+  --color-error: #DC2626;
+
+  /* Warna sumbu sensor: x, y, z */
+  --color-axis-x: #2563EB;
+  --color-axis-y: #06B6D4;
+  --color-axis-z: #8B5CF6;
+}
+
+html, body, #root { height: 100%; }
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-slate-900);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Denyut lingkaran getaran (dipicu oleh motor ON dari perangkat). */
+@keyframes vib-ring {
+  0%   { transform: scale(1);   opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.vib-ring { animation: vib-ring 0.6s ease-out; }
+
+@keyframes rec-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.25; }
+}
+.rec-blink { animation: rec-blink 1.2s ease-in-out infinite; }
+
+/* Sembunyikan spinner bawaan input angka (tombol −/+ sudah tersedia). */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Slider BPM */
+input[type="range"].slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--color-primary) var(--fill), var(--color-slate-200) var(--fill));
+  outline: none;
+}
+input[type="range"].slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px; height: 28px; border-radius: 9999px;
+  background: white; border: 3px solid var(--color-primary);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 0.2);
+  cursor: pointer;
+}
+input[type="range"].slider::-moz-range-thumb {
+  width: 22px; height: 22px; border-radius: 9999px;
+  background: white; border: 3px solid var(--color-primary);
+  cursor: pointer;
+}
+input[type="range"].slider:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid rgb(37 99 235 / 0.35);
+  outline-offset: 2px;
+}

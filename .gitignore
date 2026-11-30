@@ -12,3 +12,8 @@ platformio-device-monitor-*.log
 __pycache__/
 *.pyc
 .venv/
+
+# Dashboard (app/)
+app/node_modules/
+app/dist/
+app/*.tsbuildinfo
